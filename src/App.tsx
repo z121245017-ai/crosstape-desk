@@ -15,9 +15,12 @@ import {
 } from "./api/sosovalueClient";
 import {
   buildDeskBriefing,
+  buildHtmlNewsletter,
+  computeSoloBusinessModel,
   scoreOpportunities,
   simulateOrderExecution,
   type RiskGuardrails,
+  type SoloBusinessInputs,
 } from "./engine/analytics";
 
 type TabKey = "radar" | "execution" | "macro" | "publisher";
@@ -50,6 +53,16 @@ export function App() {
   });
   const [confirmedTicket, setConfirmedTicket] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
+  const [bizInputs, setBizInputs] = useState<SoloBusinessInputs>({
+    paidSubscribers: 120,
+    subscriptionPriceUsd: 49,
+    referredTraders: 35,
+    avgTraderMonthlyVolumeUsd: 250_000,
+    builderRebateBps: 3,
+    proApiSeats: 15,
+    proApiPriceUsd: 149,
+    dailyBriefsPublished: 2,
+  });
 
   useEffect(() => {
     let alive = true;
@@ -118,6 +131,19 @@ export function App() {
     [macro, opportunities, network, orderbook]
   );
 
+  const bizModel = useMemo(() => computeSoloBusinessModel(bizInputs), [bizInputs]);
+
+  function handleDownloadFile(filename: string, content: string, mime: string) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+    setCopyStatus(`Exported ${filename} ready for subscriber dispatch`);
+  }
+
   async function handleFetchSoSoLive() {
     const res = await fetchSoSoValueBundle(sosoApiKey);
     setMacro(res);
@@ -162,6 +188,14 @@ export function App() {
           >
             Switch Venue: {network === "mainnet" ? "Mainnet" : "Testnet"}
           </button>
+          <a
+            className="pill"
+            href="./deck.html"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Pitch Deck ↗
+          </a>
           <a
             className="pill"
             href="https://github.com/z121245017-ai/crosstape-desk"
@@ -216,7 +250,7 @@ export function App() {
           3. SoSoValue OpenAPI (ETF · SSI · News)
         </button>
         <button className={`tab ${tab === "publisher" ? "active" : ""}`} onClick={() => setTab("publisher")}>
-          4. One-Person Brief Publisher
+          4. Solo Business &amp; Brief Publisher
         </button>
       </nav>
 
@@ -501,18 +535,120 @@ export function App() {
       )}
 
       {tab === "publisher" && (
-        <div className="card">
-          <div className="card-head">
-            <h2 className="card-title">One-Person Finance Business — Automated Subscriber Brief Publisher</h2>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button className="btn btn-primary" onClick={handleCopyNewsletter}>
-                Copy Markdown Brief
-              </button>
+        <div className="grid-2">
+          <div className="card">
+            <div className="card-head">
+              <h2 className="card-title">Automated Subscriber Brief Publisher</h2>
               <span className="tag ok">READY TO MONETIZE</span>
             </div>
+            <div className="actions" style={{ marginTop: 0, marginBottom: 10 }}>
+              <button className="btn btn-primary" onClick={handleCopyNewsletter}>
+                Copy Markdown
+              </button>
+              <button
+                className="btn btn-secondary"
+                onClick={() =>
+                  handleDownloadFile(
+                    `crosstape-brief-${macro.fetchedAt.slice(0, 10)}.md`,
+                    briefing.markdownNewsletter,
+                    "text/markdown;charset=utf-8"
+                  )
+                }
+              >
+                Download .md
+              </button>
+              <button
+                className="btn btn-secondary"
+                onClick={() =>
+                  handleDownloadFile(
+                    `crosstape-brief-${macro.fetchedAt.slice(0, 10)}.html`,
+                    buildHtmlNewsletter(briefing, bizModel),
+                    "text/html;charset=utf-8"
+                  )
+                }
+              >
+                Export HTML Edition
+              </button>
+            </div>
+            {copyStatus && <div className="banner ok" style={{ marginTop: 0, marginBottom: 10 }}>{copyStatus}</div>}
+            <pre className="codebox">{briefing.markdownNewsletter}</pre>
           </div>
-          {copyStatus && <div className="banner ok" style={{ marginTop: 0, marginBottom: 10 }}>{copyStatus}</div>}
-          <pre className="codebox">{briefing.markdownNewsletter}</pre>
+
+          <div className="card">
+            <div className="card-head">
+              <h2 className="card-title">One-Person Desk Unit Economics Simulator</h2>
+              <span className="tag amber">{bizModel.netMarginPct.toFixed(1)}% MARGIN</span>
+            </div>
+            <div className="form-grid">
+              <div className="field">
+                <label>Paid Newsletter Subscribers</label>
+                <input
+                  type="number"
+                  value={bizInputs.paidSubscribers}
+                  onChange={(e) => setBizInputs({ ...bizInputs, paidSubscribers: Number(e.target.value) })}
+                />
+              </div>
+              <div className="field">
+                <label>Subscription Price ($/mo)</label>
+                <input
+                  type="number"
+                  value={bizInputs.subscriptionPriceUsd}
+                  onChange={(e) => setBizInputs({ ...bizInputs, subscriptionPriceUsd: Number(e.target.value) })}
+                />
+              </div>
+              <div className="field">
+                <label>SoDEX Referred Active Traders</label>
+                <input
+                  type="number"
+                  value={bizInputs.referredTraders}
+                  onChange={(e) => setBizInputs({ ...bizInputs, referredTraders: Number(e.target.value) })}
+                />
+              </div>
+              <div className="field">
+                <label>Avg Monthly Trader Vol ($)</label>
+                <input
+                  type="number"
+                  value={bizInputs.avgTraderMonthlyVolumeUsd}
+                  onChange={(e) => setBizInputs({ ...bizInputs, avgTraderMonthlyVolumeUsd: Number(e.target.value) })}
+                />
+              </div>
+              <div className="field">
+                <label>SoDEX Builder Rebate (bps)</label>
+                <input
+                  type="number"
+                  value={bizInputs.builderRebateBps}
+                  onChange={(e) => setBizInputs({ ...bizInputs, builderRebateBps: Number(e.target.value) })}
+                />
+              </div>
+              <div className="field">
+                <label>Pro Signal Webhook Seats ($149/mo)</label>
+                <input
+                  type="number"
+                  value={bizInputs.proApiSeats}
+                  onChange={(e) => setBizInputs({ ...bizInputs, proApiSeats: Number(e.target.value) })}
+                />
+              </div>
+            </div>
+            <div className="box" style={{ marginTop: 12 }}>
+              <div className="kv"><span>Newsletter Subscriptions MRR</span><code className="mono">${Math.round(bizModel.newsletterMrrUsd).toLocaleString()}/mo</code></div>
+              <div className="kv"><span>SoDEX Builder / Referral Rebates</span><code className="mono">${Math.round(bizModel.builderRebateMrrUsd).toLocaleString()}/mo</code></div>
+              <div className="kv"><span>Pro Signal API / Webhook Tier</span><code className="mono">${Math.round(bizModel.apiTierMrrUsd).toLocaleString()}/mo</code></div>
+              <div className="kv">
+                <span><strong>Projected Solo Desk MRR / ARR</strong></span>
+                <code className="mono" style={{ color: "#6ee7b7" }}>
+                  <strong>${Math.round(bizModel.totalMrrUsd).toLocaleString()}/mo · ${Math.round(bizModel.projectedArrUsd).toLocaleString()}/yr</strong>
+                </code>
+              </div>
+              <div className="kv">
+                <span>SoSoValue OpenAPI Quota Usage</span>
+                <code className="mono">{bizModel.monthlySosoApiCalls.toLocaleString()} / 100,000 ({bizModel.sosoQuotaUtilizationPct.toFixed(1)}%)</code>
+              </div>
+              <div className="kv">
+                <span>Direct Cloud / API Cost</span>
+                <code className="mono" style={{ color: "#6ee7b7" }}>${bizModel.estimatedInfraCostUsd}/mo (Zero-Backend Edge)</code>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

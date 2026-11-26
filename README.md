@@ -1,10 +1,13 @@
 # CrossTape Desk
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](./LICENSE)
+
 **One-Person On-Chain Finance Business Desk — powered by SoSoValue OpenAPI v1 & Live SoDEX Mainnet/Testnet Orderbook.**
 
 > Built for **Build Your One-Person On-Chain Finance Business with SoSoValue (Wave 3)** on AKINDO · Licensed under **MIT**.
 
 - **Live Interactive Terminal (GitHub Pages):** https://z121245017-ai.github.io/crosstape-desk/
+- **7-Slide Interactive Pitch Deck:** https://z121245017-ai.github.io/crosstape-desk/deck.html
 - **HD Walkthrough Video (YouTube):** https://youtu.be/iXUQXiAis7c (local copy: `docs/demo.mp4`)
 - **AKINDO Wave 3 Submission:** https://app.akindo.io/communities/o6qvaZ91nTq2LLJ38/products/gXlRmKXBBiJ3vZzO7
 - **GitHub Repository:** https://github.com/z121245017-ai/crosstape-desk

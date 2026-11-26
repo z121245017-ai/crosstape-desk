@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CrossTape Desk — SoSoValue Buildathon Wave 3 Pitch Deck</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --amber: #f59e0b;
+      --emerald: #34d399;
+      --cyan: #22d3ee;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 18% 12%, rgba(245,158,11,0.12), transparent 40%),
+                  radial-gradient(circle at 82% 88%, rgba(34,211,238,0.10), transparent 45%),
+                  var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(7,11,20,0.82);
+      backdrop-filter: blur(8px);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .mark {
+      width: 30px; height: 30px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--amber), #ea580c);
+      color: #090d16; display: grid; place-items: center; font-weight: 800; font-size: 13px;
+    }
+    .links { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--text); text-decoration: none; font-size: 12px; font-weight: 600;
+    }
+    .pill.amber { border-color: rgba(245,158,11,0.5); color: #fcd34d; }
+    main {
+      flex: 1; display: grid; place-items: center; padding: 24px;
+    }
+    .slide {
+      display: none;
+      width: 100%; max-width: 1020px; min-height: 520px;
+      background: rgba(15,23,42,0.9);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 40px 44px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    }
+    .slide.active { display: flex; flex-direction: column; justify-content: space-between; }
+    .eyebrow {
+      font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber);
+    }
+    h1 { margin: 10px 0 12px; font-size: 36px; line-height: 1.15; letter-spacing: -0.02em; }
+    h2 { margin: 8px 0 14px; font-size: 28px; line-height: 1.2; }
+    p.lead { color: var(--muted); font-size: 16px; line-height: 1.6; max-width: 780px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+    .card {
+      background: rgba(2,6,23,0.65); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 15px; color: #f8fafc; }
+    .card p, .card li { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.55; }
+    .card ul { margin: 6px 0 0 18px; padding: 0; }
+    .metric { font-size: 26px; font-weight: 800; color: var(--emerald); font-family: ui-monospace, SFMono-Regular, monospace; }
+    .metric.amber { color: #fcd34d; }
+    .metric.cyan { color: var(--cyan); }
+    pre.arch {
+      background: #020617; border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+      color: #cbd5e1; font-size: 12.5px; line-height: 1.55; overflow-x: auto; margin-top: 14px;
+    }
+    footer {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 28px; border-top: 1px solid var(--border); background: rgba(7,11,20,0.82);
+    }
+    .nav { display: flex; gap: 10px; align-items: center; }
+    button.ctrl {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    button.ctrl.primary { background: var(--amber); color: #090d16; border-color: var(--amber); }
+    .dots { display: flex; gap: 7px; }
+    .dot {
+      width: 9px; height: 9px; border-radius: 999px; background: #334155; cursor: pointer; border: none; padding: 0;
+    }
+    .dot.active { background: var(--amber); width: 24px; }
+    @media (max-width: 780px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .slide { padding: 24px; }
+      h1 { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><div class="mark">CT</div> CrossTape Desk · Pitch Deck</div>
+    <div class="links">
+      <a class="pill amber" href="./">Open Live Terminal ↗</a>
+      <a class="pill" href="https://youtu.be/iXUQXiAis7c" target="_blank" rel="noreferrer">Demo Video ↗</a>
+      <a class="pill" href="https://github.com/z121245017-ai/crosstape-desk" target="_blank" rel="noreferrer">GitHub (MIT) ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Slide 1 -->
+    <section class="slide active">
+      <div>
+        <div class="eyebrow">SoSoValue Buildathon · Wave 3 Submission</div>
+        <h1>CrossTape Desk: The One-Person On-Chain Finance Business</h1>
+        <p class="lead">
+          Unifying <strong>SoSoValue OpenAPI v1</strong> macro intelligence (US Spot ETF flows, SSI Indices, hot catalysts) with live
+          <strong>SoDEX Mainnet &amp; Testnet</strong> crypto + tokenized US equity L2 orderbooks into a single zero-backend solo desk.
+        </p>
+        <div class="grid-3">
+          <div class="card">
+            <div class="metric cyan">100+</div>
+            <h3>Live SoDEX Markets</h3>
+            <p>Real-time crypto &amp; tokenized US equity perps/spots streamed directly from ValueChain L1.</p>
+          </div>
+          <div class="card">
+            <div class="metric">4-Rule Gate</div>
+            <h3>Pre-Trade L2 Guardrails</h3>
+            <p>Exact L2 VWAP slippage simulation + human-confirmed EIP-712 ticket staging (zero auto-sign).</p>
+          </div>
+          <div class="card">
+            <div class="metric amber">$0/mo Infra</div>
+            <h3>Solo Monetization Ready</h3>
+            <p>1-click Markdown &amp; HTML newsletter export + SoDEX builder rebates + Pro webhook tier.</p>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">NovaCraft Studio · Team AKINDO Submission · Use ← / → arrow keys to navigate</div>
+    </section>
+
+    <!-- Slide 2 -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">01 · The Problem</div>
+        <h2>Running a Solo On-Chain Finance Business Is Fragmented &amp; Error-Prone</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Disconnected Research &amp; Execution</h3>
+            <p>Independent quant creators juggle ETF flow spreadsheets, news terminals, and exchange orderbooks manually—losing alpha between macro regime shifts and cross-asset basis opportunities.</p>
+          </div>
+          <div class="card">
+            <h3>Thin L2 Liquidity Traps</h3>
+            <p>Tokenized US equity perps and mid-cap crypto books can exhibit wide spreads or thin depth. Executing without L2 VWAP simulation causes silent slippage losses.</p>
+          </div>
+          <div class="card">
+            <h3>Slow Content-to-Revenue Loop</h3>
+            <p>Formatting daily research digests, verified block-height citations, and structured trade ideas takes hours every morning instead of seconds.</p>
+          </div>
+          <div class="card">
+            <h3>Custody &amp; Automation Risk</h3>
+            <p>Opaque trading bots demand private keys and auto-sign blindly. Solo operators need deterministic guardrails with strict human-in-the-loop EIP-712 confirmation.</p>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">Slide 2 / 7 · Problem Statement</div>
+    </section>
+
+    <!-- Slide 3 -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">02 · Ecosystem Integration Architecture</div>
+        <h2>Native Dual-Engine: SoSoValue OpenAPI v1 + Live SoDEX REST v1</h2>
+        <pre class="arch">┌─────────────────────────────────┐      ┌────────────────────────────────────────┐
+│   SoSoValue OpenAPI v1 Client   │      │    Live SoDEX Mainnet &amp; Testnet GW     │
+│  openapi.sosovalue.com/openapi  │      │   mainnet-gw.sodex.dev / testnet-gw    │
+│  • GET /etfs/summary-history    │      │   • 100+ Crypto + Tokenized US Equity  │
+│  • GET /indices (SSI Indices)   │      │   • Live L2 Bids/Asks + ValueChain L1  │
+│  • GET /news/hot (BYOK Header)  │      │   • CORS-enabled Zero-Backend Polling  │
+└───────────────┬─────────────────┘      └───────────────────┬────────────────────┘
+                └──────────────────────┬─────────────────────┘
+                                       ▼
+        ┌─────────────────────────────────────────────────────────────┐
+        │   CrossTape Deterministic Quant &amp; Risk Engine (TypeScript)  │
+        │  1. Basis &amp; Annualized Carry Scorer (0–100 OpportunityRank) │
+        │  2. Real L2 Orderbook VWAP Walker + 4-Rule Risk Gate        │
+        │  3. Regime Classifier → 1-Click MD / HTML Newsletter Engine │
+        └─────────────────────────────────────────────────────────────┘</pre>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">Slide 3 / 7 · Architecture</div>
+    </section>
+
+    <!-- Slide 4 -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">03 · Four-Stage Live Workflow</div>
+        <h2>Research → Signal → Guardrail Check → Publish in Under 60 Seconds</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>1. Live Basis &amp; Carry Radar</h3>
+            <p>Polls live SoDEX perps/spots across CRYPTO and EQUITY_RWA (BTC, ETH, NVDA, TSLA, AAPL), scoring Mark-vs-Index basis (bps), annualized 8h funding APR, and top-of-book spread.</p>
+          </div>
+          <div class="card">
+            <h3>2. L2 Orderbook &amp; Risk Guardrail Desk</h3>
+            <p>Fetches live L2 depth pinned to ValueChain L1 block height, walks real bids/asks for exact VWAP slippage, and enforces 4 hard pre-trade caps before staging EIP-712 payload JSON.</p>
+          </div>
+          <div class="card">
+            <h3>3. SoSoValue Macro Intelligence</h3>
+            <p>Typed `x-soso-api-key` BYOK connector with rate-limit header tracking + instant zero-setup evaluator baseline for US Spot ETF flows, SSI indices, and hot headlines.</p>
+          </div>
+          <div class="card">
+            <h3>4. Solo Business Publisher &amp; Unit Economics</h3>
+            <p>Generates copy-ready Markdown &amp; standalone HTML subscriber editions while modeling MRR/ARR across subscriptions, SoDEX rebates, and signal webhooks.</p>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">Slide 4 / 7 · Product Walkthrough</div>
+    </section>
+
+    <!-- Slide 5 -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">04 · Business Model &amp; Unit Economics</div>
+        <h2>Built to Generate $10k+/mo MRR for a Single Operator at ~100% Margin</h2>
+        <div class="grid-3">
+          <div class="card">
+            <div class="metric">$5,880/mo</div>
+            <h3>Paid Research Digest</h3>
+            <p>120 paid subscribers × $49/mo receiving daily regime briefs &amp; top SoDEX basis/carry setups exported directly from Tab 4.</p>
+          </div>
+          <div class="card">
+            <div class="metric amber">$2,625/mo</div>
+            <h3>SoDEX Builder Rebates</h3>
+            <p>35 referred active traders × $250k monthly volume × 3 bps builder/referral share executing directly on SoDEX.</p>
+          </div>
+          <div class="card">
+            <div class="metric cyan">$2,235/mo</div>
+            <h3>Pro Signal API / Webhook</h3>
+            <p>15 institutional / bot seats × $149/mo consuming pre-screened basis dislocation alerts and L2 liquidity telemetry.</p>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px;">
+          <h3>Why Unit Economics Scale Cleanly</h3>
+          <p>Static edge deployment + ~2,340 SoSoValue OpenAPI calls/month (only <strong>2.3%</strong> of the free 100,000 req/mo tier) means <strong>$0/mo direct infrastructure cost</strong> and immediate profitability from Subscriber #1.</p>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">Slide 5 / 7 · One-Person Finance Business Model</div>
+    </section>
+
+    <!-- Slide 6 -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">05 · Engineering Verification</div>
+        <h2>Production-Tested, Open Source (MIT), Zero Mock Smoke</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>13 Deterministic Vitest Unit Tests + CI</h3>
+            <ul>
+              <li>Multi-level BUY &amp; SELL L2 VWAP walking &amp; limit-price bounds</li>
+              <li>All 4 pre-trade guardrail rejections + illiquid depth block</li>
+              <li>Crypto &amp; RWA carry/basis scoring + 4 macro regimes</li>
+              <li>Solo-desk unit economics + HTML XSS-escaped export</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Live Mainnet Browser &amp; Visual QA</h3>
+            <ul>
+              <li>Verified live against <code>mainnet-gw.sodex.dev</code> &amp; <code>testnet-gw.sodex.dev</code></li>
+              <li>ValueChain L1 block height rendered live in header &amp; EIP-712 payload</li>
+              <li>Headless Chrome 1440×900 E2E: 0 console errors, 0px overflow</li>
+              <li>Automated GitHub Actions CI running typecheck, tests &amp; Vite build</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">Slide 6 / 7 · Quality Assurance</div>
+    </section>
+
+    <!-- Slide 7 -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">06 · Wave 4 &amp; Wave 5 Roadmap</div>
+        <h2>Scaling Into an Autonomous Multi-Channel Solo Finance Engine</h2>
+        <div class="grid-3">
+          <div class="card">
+            <h3>Wave 4 · Live Wallet Execution</h3>
+            <p>Connect EIP-1193 / Rabby / MetaMask to sign and submit guarded EIP-712 LIMIT_IOC orders directly to SoDEX Testnet &amp; Mainnet.</p>
+          </div>
+          <div class="card">
+            <h3>Wave 4 · Telegram &amp; Email Dispatch</h3>
+            <p>Scheduled 1-click webhook delivery of daily SoSoValue + SoDEX market briefs to paid Telegram channels and Substack/Beehiiv.</p>
+          </div>
+          <div class="card">
+            <h3>Wave 5 · On-Chain x402 Paywall</h3>
+            <p>Accept permissionless USDC micropayments per premium signal brief &amp; JSON feed call—turning CrossTape Desk into a fully on-chain solo business.</p>
+          </div>
+        </div>
+        <div style="margin-top:22px;display:flex;gap:12px;flex-wrap:wrap;">
+          <a class="pill amber" href="./">Launch Live CrossTape Desk ↗</a>
+          <a class="pill" href="https://youtu.be/iXUQXiAis7c" target="_blank" rel="noreferrer">Watch 48s HD Walkthrough ↗</a>
+          <a class="pill" href="https://github.com/z121245017-ai/crosstape-desk" target="_blank" rel="noreferrer">Explore MIT Source Code ↗</a>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">Slide 7 / 7 · Roadmap &amp; Links</div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="dots" id="dots"></div>
+    <div class="nav">
+      <span id="counter" style="font-size:12px;color:var(--muted);margin-right:6px;">1 / 7</span>
+      <button class="ctrl" id="prev">← Prev</button>
+      <button class="ctrl primary" id="next">Next →</button>
+    </div>
+  </footer>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const dotsEl = document.getElementById("dots");
+    const counterEl = document.getElementById("counter");
+    let idx = 0;
+
+    function render(nextIdx) {
+      idx = (nextIdx + slides.length) % slides.length;
+      slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+      Array.from(dotsEl.children).forEach((d, i) => d.classList.toggle("active", i === idx));
+      counterEl.textContent = `${idx + 1} / ${slides.length}`;
+    }
+
+    slides.forEach((_, i) => {
+      const b = document.createElement("button");
+      b.className = "dot" + (i === 0 ? " active" : "");
+      b.setAttribute("aria-label", `Slide ${i + 1}`);
+      b.onclick = () => render(i);
+      dotsEl.appendChild(b);
+    });
+
+    document.getElementById("prev").onclick = () => render(idx - 1);
+    document.getElementById("next").onclick = () => render(idx + 1);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " ") render(idx + 1);
+      if (e.key === "ArrowLeft") render(idx - 1);
+    });
+  </script>
+</body>
+</html>

@@ -50,6 +50,109 @@ export type DeskBriefing = {
   markdownNewsletter: string;
 };
 
+export type SoloBusinessInputs = {
+  paidSubscribers: number;
+  subscriptionPriceUsd: number;
+  referredTraders: number;
+  avgTraderMonthlyVolumeUsd: number;
+  builderRebateBps: number;
+  proApiSeats: number;
+  proApiPriceUsd: number;
+  dailyBriefsPublished: number;
+};
+
+export type SoloBusinessModel = {
+  newsletterMrrUsd: number;
+  builderRebateMrrUsd: number;
+  apiTierMrrUsd: number;
+  totalMrrUsd: number;
+  projectedArrUsd: number;
+  monthlySosoApiCalls: number;
+  sosoQuotaUtilizationPct: number;
+  estimatedInfraCostUsd: number;
+  netMarginPct: number;
+};
+
+export function computeSoloBusinessModel(inputs: SoloBusinessInputs): SoloBusinessModel {
+  const subs = Math.max(0, inputs.paidSubscribers);
+  const subPrice = Math.max(0, inputs.subscriptionPriceUsd);
+  const traders = Math.max(0, inputs.referredTraders);
+  const vol = Math.max(0, inputs.avgTraderMonthlyVolumeUsd);
+  const rebateBps = Math.max(0, inputs.builderRebateBps);
+  const apiSeats = Math.max(0, inputs.proApiSeats);
+  const apiPrice = Math.max(0, inputs.proApiPriceUsd);
+  const briefsPerDay = Math.max(1, inputs.dailyBriefsPublished);
+
+  const newsletterMrrUsd = subs * subPrice;
+  const builderRebateMrrUsd = traders * vol * (rebateBps / 10_000);
+  const apiTierMrrUsd = apiSeats * apiPrice;
+  const totalMrrUsd = newsletterMrrUsd + builderRebateMrrUsd + apiTierMrrUsd;
+  const projectedArrUsd = totalMrrUsd * 12;
+
+  // Each daily briefing refresh polls 3 SoSoValue endpoints (/etfs/summary-history, /indices, /news/hot)
+  // plus hourly operator desk syncs (24 * 3 = 72 calls/day)
+  const monthlySosoApiCalls = (briefsPerDay * 3 + 72) * 30;
+  const sosoQuotaUtilizationPct = Math.min(100, (monthlySosoApiCalls / 100_000) * 100);
+  // Static edge hosting + BYOK free 100k SoSoValue quota keeps direct infra near $0/mo
+  const estimatedInfraCostUsd = monthlySosoApiCalls > 100_000 ? 49 : 0;
+  const netMarginPct =
+    totalMrrUsd > 0 ? Math.max(0, ((totalMrrUsd - estimatedInfraCostUsd) / totalMrrUsd) * 100) : 0;
+
+  return {
+    newsletterMrrUsd,
+    builderRebateMrrUsd,
+    apiTierMrrUsd,
+    totalMrrUsd,
+    projectedArrUsd,
+    monthlySosoApiCalls,
+    sosoQuotaUtilizationPct,
+    estimatedInfraCostUsd,
+    netMarginPct,
+  };
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export function buildHtmlNewsletter(briefing: DeskBriefing, biz: SoloBusinessModel): string {
+  const safeHeadline = escapeHtml(briefing.headline);
+  const safeMd = escapeHtml(briefing.markdownNewsletter);
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CrossTape Daily On-Chain Desk Brief</title>
+  <style>
+    body { margin: 0; padding: 32px 16px; background: #070b14; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .wrap { max-width: 720px; margin: 0 auto; background: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 28px; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(245,158,11,0.16); color: #fcd34d; font-size: 12px; font-weight: 700; }
+    h1 { margin: 12px 0 6px; font-size: 22px; color: #f8fafc; }
+    p { color: #94a3b8; line-height: 1.55; }
+    pre { white-space: pre-wrap; background: #020617; border: 1px solid #1e293b; border-radius: 10px; padding: 16px; font-size: 13px; line-height: 1.55; color: #cbd5e1; }
+    .foot { margin-top: 16px; font-size: 12px; color: #64748b; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="badge">${escapeHtml(briefing.regime)}</span>
+    <h1>CrossTape Desk — Subscriber Intelligence Edition</h1>
+    <p>${safeHeadline}</p>
+    <pre>${safeMd}</pre>
+    <div class="foot">
+      <span>Powered by SoSoValue OpenAPI v1 &amp; Live SoDEX Orderbook</span>
+      <span>Desk Model: $${Math.round(biz.totalMrrUsd).toLocaleString()}/mo MRR · ${biz.netMarginPct.toFixed(1)}% Margin</span>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
 export function scoreOpportunities(perps: SoDexPerpTicker[]): ScoredOpportunity[] {
   return perps
     .map((p) => {
