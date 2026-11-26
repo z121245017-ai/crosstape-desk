@@ -5,6 +5,8 @@
 > Built for **Build Your One-Person On-Chain Finance Business with SoSoValue (Wave 3)** on AKINDO · Licensed under **MIT**.
 
 - **Live Interactive Terminal (GitHub Pages):** https://z121245017-ai.github.io/crosstape-desk/
+- **HD Walkthrough Video (YouTube):** https://youtu.be/iXUQXiAis7c (local copy: `docs/demo.mp4`)
+- **AKINDO Wave 3 Submission:** https://app.akindo.io/communities/o6qvaZ91nTq2LLJ38/products/gXlRmKXBBiJ3vZzO7
 - **GitHub Repository:** https://github.com/z121245017-ai/crosstape-desk
 
 ## What It Does
