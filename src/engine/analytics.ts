@@ -3,6 +3,7 @@
 
 import type { SoDexOrderbook, SoDexPerpTicker } from "../api/sodexClient";
 import type { SoSoMacroBundle } from "../api/sosovalueClient";
+import type { SsiOnchainToken } from "../api/ssiOnchainClient";
 
 export type ScoredOpportunity = {
   symbol: string;
@@ -555,4 +556,146 @@ export function buildOpportunitiesCsv(opportunities: ScoredOpportunity[]): strin
   );
 
   return [header, ...rows].join("\n");
+}
+
+export type SsiHedgeLeg = {
+  constituent: string;
+  sodexSymbol: string;
+  weightPct: number;
+  notionalUsd: number;
+  markPrice: number;
+  contractSize: number;
+  fundingAprPct: number;
+  spreadBps: number;
+};
+
+export type SsiHedgePlan = {
+  ssiTicker: SsiOnchainToken["ticker"];
+  strategyType: SsiOnchainToken["strategyType"];
+  notionalUsd: number;
+  ssiUnits: number;
+  ssiMgmtFeeAprPct: number;
+  weightedShortFundingAprPct: number;
+  netCarryAprPct: number;
+  estAnnualCarryUsd: number;
+  matchedCount: number;
+  totalConstituents: number;
+  coveragePct: number;
+  legs: SsiHedgeLeg[];
+  note: string;
+};
+
+function normalizeBaseSymbol(symbol: string): string {
+  return symbol
+    .toUpperCase()
+    .replace(/^(1000|10000|K)/, "")
+    .split(/[-_/]/)[0];
+}
+
+export function buildSsiHedgePlan(
+  token: SsiOnchainToken,
+  notionalUsd: number,
+  perps: SoDexPerpTicker[]
+): SsiHedgePlan {
+  const safeNotional = Math.max(0, Number.isFinite(notionalUsd) ? notionalUsd : 0);
+  const ssiUnits = token.priceUsd > 0 ? safeNotional / token.priceUsd : 0;
+  const ssiMgmtFeeAprPct = token.mgmtFeeBps / 100;
+
+  if (token.strategyType === "DELTA_NEUTRAL_YIELD") {
+    return {
+      ssiTicker: token.ticker,
+      strategyType: token.strategyType,
+      notionalUsd: safeNotional,
+      ssiUnits,
+      ssiMgmtFeeAprPct,
+      weightedShortFundingAprPct: 0,
+      netCarryAprPct: -ssiMgmtFeeAprPct,
+      estAnnualCarryUsd: 0,
+      matchedCount: 0,
+      totalConstituents: token.constituents.length,
+      coveragePct: 100,
+      legs: [],
+      note: "USSI is natively hedged at the SSI Protocol vault layer; no incremental SoDEX perp short legs are required.",
+    };
+  }
+
+  const perpByBase = new Map<string, SoDexPerpTicker>();
+  for (const p of perps) {
+    if (p.assetClass !== "CRYPTO") continue;
+    const base = normalizeBaseSymbol(p.symbol);
+    const existing = perpByBase.get(base);
+    if (!existing || p.openInterest * p.markPrice > existing.openInterest * existing.markPrice) {
+      perpByBase.set(base, p);
+    }
+  }
+
+  const matched: Array<{ constituent: string; perp: SoDexPerpTicker }> = [];
+  for (const c of token.constituents) {
+    const hit = perpByBase.get(c.toUpperCase());
+    if (hit && hit.markPrice > 0) {
+      matched.push({ constituent: c.toUpperCase(), perp: hit });
+    }
+  }
+
+  const totalConstituents = token.constituents.length;
+  const matchedCount = matched.length;
+  const coveragePct = totalConstituents > 0 ? (matchedCount / totalConstituents) * 100 : 0;
+
+  if (matchedCount === 0) {
+    return {
+      ssiTicker: token.ticker,
+      strategyType: token.strategyType,
+      notionalUsd: safeNotional,
+      ssiUnits,
+      ssiMgmtFeeAprPct,
+      weightedShortFundingAprPct: 0,
+      netCarryAprPct: -ssiMgmtFeeAprPct,
+      estAnnualCarryUsd: -(safeNotional * ssiMgmtFeeAprPct) / 100,
+      matchedCount: 0,
+      totalConstituents,
+      coveragePct: 0,
+      legs: [],
+      note: "Waiting for live SoDEX perp tickers to match index constituents.",
+    };
+  }
+
+  const weightPct = 100 / matchedCount;
+  const legs: SsiHedgeLeg[] = matched.map(({ constituent, perp }) => {
+    const legNotional = (safeNotional * weightPct) / 100;
+    const fundingAprPct = perp.fundingRate * 3 * 365 * 100;
+    const mid = perp.bidPx > 0 && perp.askPx > 0 ? (perp.bidPx + perp.askPx) / 2 : perp.markPrice;
+    const spreadBps =
+      perp.bidPx > 0 && perp.askPx > 0 && mid > 0 ? ((perp.askPx - perp.bidPx) / mid) * 10_000 : 0;
+    return {
+      constituent,
+      sodexSymbol: perp.symbol,
+      weightPct,
+      notionalUsd: legNotional,
+      markPrice: perp.markPrice,
+      contractSize: legNotional / perp.markPrice,
+      fundingAprPct,
+      spreadBps,
+    };
+  });
+
+  // Shorting perp against long Base SSI collects positive funding rates
+  const weightedShortFundingAprPct = legs.reduce((acc, l) => acc + l.fundingAprPct * (l.weightPct / 100), 0);
+  const netCarryAprPct = weightedShortFundingAprPct - ssiMgmtFeeAprPct;
+  const estAnnualCarryUsd = (safeNotional * netCarryAprPct) / 100;
+
+  return {
+    ssiTicker: token.ticker,
+    strategyType: token.strategyType,
+    notionalUsd: safeNotional,
+    ssiUnits,
+    ssiMgmtFeeAprPct,
+    weightedShortFundingAprPct,
+    netCarryAprPct,
+    estAnnualCarryUsd,
+    matchedCount,
+    totalConstituents,
+    coveragePct,
+    legs,
+    note: `Long ${ssiUnits.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${token.ticker} on Base + Short ${matchedCount}/${totalConstituents} live SoDEX constituent perps (${coveragePct.toFixed(0)}% constituent match).`,
+  };
 }

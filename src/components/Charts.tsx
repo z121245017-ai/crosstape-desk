@@ -3,6 +3,7 @@
 
 import React from "react";
 import type { EtfFlowDay } from "../api/sosovalueClient";
+import type { SsiOnchainToken } from "../api/ssiOnchainClient";
 import type { OrderbookDepthProfile, ScoredOpportunity } from "../engine/analytics";
 
 function fmtUsdCompact(v: number): string {
@@ -303,6 +304,54 @@ export function EtfFlowChart({ flows }: { flows: EtfFlowDay[] }) {
               </text>
               <text x={cx} y={h - 5} textAnchor="middle" fill="#94a3b8" fontSize="9" fontFamily="monospace">
                 {f.date.slice(5)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+export function SsiOnchainTvlChart({
+  tokens,
+  totalTvlUsd,
+  baseBlockNumber,
+}: {
+  tokens: SsiOnchainToken[];
+  totalTvlUsd: number;
+  baseBlockNumber: number;
+}) {
+  if (tokens.length === 0) return null;
+  const w = 520;
+  const rowH = 30;
+  const pad = { l: 78, r: 108, t: 10, b: 10 };
+  const h = pad.t + pad.b + tokens.length * rowH;
+  const plotW = w - pad.l - pad.r;
+  const maxMcap = Math.max(...tokens.map((t) => t.marketCapUsd), 1_000_000);
+
+  return (
+    <div className="chart-wrap">
+      <div className="chart-meta">
+        <span><strong>Base Mainnet SSI Protocol On-Chain TVL</strong></span>
+        <span className="mono" style={{ color: "#6ee7b7" }}>
+          Total {fmtUsdCompact(totalTvlUsd)} {baseBlockNumber > 0 ? `· Blk #${baseBlockNumber.toLocaleString()}` : ""}
+        </span>
+      </div>
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} role="img" aria-label="Base Mainnet SSI Protocol On-Chain TVL Bar Chart">
+        {tokens.map((t, i) => {
+          const y = pad.t + i * rowH + 4;
+          const barW = Math.max(8, (t.marketCapUsd / maxMcap) * plotW);
+          const color = t.strategyType === "DELTA_NEUTRAL_YIELD" ? "#38bdf8" : t.change24hPct >= 0 ? "#10b981" : "#f59e0b";
+          return (
+            <g key={t.ticker}>
+              <text x={pad.l - 8} y={y + 14} textAnchor="end" fill="#e2e8f0" fontSize="11" fontWeight="600" fontFamily="monospace">
+                {t.ticker}
+              </text>
+              <rect x={pad.l} y={y} width={plotW} height={18} rx="4" fill="rgba(148,163,184,0.10)" />
+              <rect x={pad.l} y={y} width={barW} height={18} rx="4" fill={color} fillOpacity="0.82" />
+              <text x={pad.l + plotW + 8} y={y + 13} fill="#cbd5e1" fontSize="10" fontFamily="monospace">
+                {fmtUsdCompact(t.marketCapUsd)} ({t.change24hPct >= 0 ? "+" : ""}{t.change24hPct.toFixed(1)}%)
               </text>
             </g>
           );

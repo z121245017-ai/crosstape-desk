@@ -14,10 +14,17 @@ import {
   type SoSoMacroBundle,
 } from "./api/sosovalueClient";
 import {
+  fetchLiveSsiOnchain,
+  SSI_FALLBACK_BUNDLE,
+  type SsiContractSpec,
+  type SsiOnchainBundle,
+} from "./api/ssiOnchainClient";
+import {
   buildDeskBriefing,
   buildHtmlNewsletter,
   buildOpportunitiesCsv,
   buildOrderbookDepthProfile,
+  buildSsiHedgePlan,
   buildWebhookPayload,
   computeSoloBusinessModel,
   scoreOpportunities,
@@ -25,7 +32,7 @@ import {
   type RiskGuardrails,
   type SoloBusinessInputs,
 } from "./engine/analytics";
-import { EtfFlowChart, L2DepthChart, OpportunityMatrixChart } from "./components/Charts";
+import { EtfFlowChart, L2DepthChart, OpportunityMatrixChart, SsiOnchainTvlChart } from "./components/Charts";
 
 type TabKey = "radar" | "execution" | "macro" | "publisher";
 
@@ -45,6 +52,9 @@ export function App() {
     ...DEMO_BASELINE_BUNDLE,
     fetchedAt: new Date().toISOString(),
   });
+  const [ssiBundle, setSsiBundle] = useState<SsiOnchainBundle>(SSI_FALLBACK_BUNDLE);
+  const [selectedSsiTicker, setSelectedSsiTicker] = useState<SsiContractSpec["ticker"]>("MAG7.ssi");
+  const [ssiHedgeNotional, setSsiHedgeNotional] = useState("25000");
 
   // Risk-controlled ticket composer state
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
@@ -107,6 +117,20 @@ export function App() {
     };
   }, [selectedSymbol, network, refreshNonce]);
 
+  useEffect(() => {
+    let alive = true;
+    fetchLiveSsiOnchain()
+      .then((res) => {
+        if (alive) setSsiBundle(res);
+      })
+      .catch(() => {
+        // Fallback bundle already populated
+      });
+    return () => {
+      alive = false;
+    };
+  }, [refreshNonce]);
+
   const opportunities = useMemo(() => scoreOpportunities(perps), [perps]);
   const filteredOpps = useMemo(
     () =>
@@ -149,6 +173,14 @@ export function App() {
     [briefing, opportunities, orderbook, bizModel, network, macro.fetchedAt]
   );
   const signalsCsv = useMemo(() => buildOpportunitiesCsv(opportunities), [opportunities]);
+  const activeSsiToken = useMemo(
+    () => ssiBundle.tokens.find((t) => t.ticker === selectedSsiTicker) ?? ssiBundle.tokens[0],
+    [ssiBundle, selectedSsiTicker]
+  );
+  const ssiHedgePlan = useMemo(
+    () => buildSsiHedgePlan(activeSsiToken, Number(ssiHedgeNotional) || 0, perps),
+    [activeSsiToken, ssiHedgeNotional, perps]
+  );
 
   function handleDownloadFile(filename: string, content: string, mime: string) {
     const blob = new Blob([content], { type: mime });
@@ -190,7 +222,7 @@ export function App() {
           <div>
             <h1>CrossTape Desk</h1>
             <div className="brand-sub">
-              One-Person On-Chain Finance Business · SoSoValue OpenAPI v1 + Live SoDEX Orderbook
+              One-Person On-Chain Finance Business · SoSoValue OpenAPI v1 + Live Base SSI Protocol + Live SoDEX Orderbook
             </div>
           </div>
         </div>
@@ -498,7 +530,45 @@ export function App() {
         <div className="grid-2">
           <div className="card">
             <div className="card-head">
-              <h2 className="card-title">SoSoValue OpenAPI v1 Connector</h2>
+              <h2 className="card-title">Live Base Mainnet SSI Protocol Telemetry</h2>
+              <span className={`tag ${ssiBundle.mode === "LIVE_BASE_RPC_AND_DEXSCREENER" ? "ok" : "amber"}`}>
+                {ssiBundle.mode === "LIVE_BASE_RPC_AND_DEXSCREENER" ? "LIVE BASE RPC + DEX" : "SNAPSHOT"}
+              </span>
+            </div>
+            <SsiOnchainTvlChart
+              tokens={ssiBundle.tokens}
+              totalTvlUsd={ssiBundle.totalTvlUsd}
+              baseBlockNumber={ssiBundle.baseBlockNumber}
+            />
+            <div className="box" style={{ marginBottom: 12 }}>
+              <div className="kpi-label" style={{ marginBottom: 6 }}>
+                Verified Base Mainnet SSI ERC-20s (Zero-API-Key Live `totalSupply()` + Base Uniswap Liquidity)
+              </div>
+              {ssiBundle.tokens.map((t) => (
+                <div key={t.ticker} className="kv" style={{ gap: 8 }}>
+                  <span>
+                    <a
+                      href={t.basescanUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mono"
+                      style={{ color: "#38bdf8", textDecoration: "none", fontWeight: 700 }}
+                    >
+                      {t.ticker}
+                    </a>{" "}
+                    <span className="kpi-sub">
+                      · {(t.totalSupply / 1_000_000).toFixed(2)}M supply · Liq ${(t.liquidityUsd / 1_000).toFixed(0)}k
+                    </span>
+                  </span>
+                  <span className="mono" style={{ color: t.change24hPct >= 0 ? "#6ee7b7" : "#fca5a5" }}>
+                    ${t.priceUsd.toFixed(4)} ({t.change24hPct >= 0 ? "+" : ""}{t.change24hPct.toFixed(2)}%)
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="card-head" style={{ marginTop: 14 }}>
+              <h2 className="card-title">SoSoValue OpenAPI v1 ETF Connector</h2>
               <span className={`tag ${macro.mode === "LIVE_SOSOVALUE_API" ? "ok" : "amber"}`}>{macro.mode}</span>
             </div>
             <div className="field" style={{ marginBottom: 8 }}>
@@ -529,22 +599,95 @@ export function App() {
                 </div>
               ))}
             </div>
-            <div className="box">
-              <div className="kpi-label" style={{ marginBottom: 6 }}>SoSoValue SSI On-Chain Indices (`/indices`)</div>
-              {macro.ssiIndices.map((idx) => (
-                <div key={idx.ticker} className="kv">
-                  <span className="mono"><strong>{idx.ticker}</strong> · {idx.constituents.slice(0, 4).join(", ")}</span>
-                  <span className="mono" style={{ color: idx.change24hPct >= 0 ? "#6ee7b7" : "#fca5a5" }}>
-                    ${idx.priceUsd.toFixed(3)} ({idx.change24hPct >= 0 ? "+" : ""}{idx.change24hPct.toFixed(2)}%)
-                  </span>
-                </div>
-              ))}
-            </div>
           </div>
 
           <div className="card">
             <div className="card-head">
-              <h2 className="card-title">SoSoValue Hot News & Spot Tokenized Equities</h2>
+              <h2 className="card-title">SSI × SoDEX Delta-Neutral Hedge Builder</h2>
+              <span className={`tag ${ssiHedgePlan.netCarryAprPct >= 0 ? "ok" : "amber"}`}>
+                NET {ssiHedgePlan.netCarryAprPct >= 0 ? "+" : ""}{ssiHedgePlan.netCarryAprPct.toFixed(2)}% APR
+              </span>
+            </div>
+            <div className="form-grid" style={{ marginBottom: 10 }}>
+              <div className="field">
+                <label>Base SSI Protocol Index</label>
+                <select
+                  value={selectedSsiTicker}
+                  onChange={(e) => setSelectedSsiTicker(e.target.value as SsiContractSpec["ticker"])}
+                >
+                  {ssiBundle.tokens.map((t) => (
+                    <option key={t.ticker} value={t.ticker}>
+                      {t.ticker} (${t.priceUsd.toFixed(4)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>Long SSI Position (USD)</label>
+                <input
+                  type="number"
+                  value={ssiHedgeNotional}
+                  onChange={(e) => setSsiHedgeNotional(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="box" style={{ marginBottom: 10 }}>
+              <div className="kv">
+                <span>Live SoDEX Short Funding Yield</span>
+                <code className="mono" style={{ color: ssiHedgePlan.weightedShortFundingAprPct >= 0 ? "#6ee7b7" : "#fca5a5" }}>
+                  {ssiHedgePlan.weightedShortFundingAprPct >= 0 ? "+" : ""}{ssiHedgePlan.weightedShortFundingAprPct.toFixed(2)}% APR
+                </code>
+              </div>
+              <div className="kv">
+                <span>SSI Protocol Mgmt Fee (0.45%)</span>
+                <code className="mono">-{ssiHedgePlan.ssiMgmtFeeAprPct.toFixed(2)}% APR</code>
+              </div>
+              <div className="kv">
+                <span><strong>Projected Net Annual Carry</strong></span>
+                <code className="mono" style={{ color: ssiHedgePlan.estAnnualCarryUsd >= 0 ? "#6ee7b7" : "#fca5a5" }}>
+                  <strong>{ssiHedgePlan.estAnnualCarryUsd >= 0 ? "+" : ""}${Math.round(ssiHedgePlan.estAnnualCarryUsd).toLocaleString()}/yr</strong>
+                </code>
+              </div>
+              <div className="kpi-sub" style={{ marginTop: 6 }}>{ssiHedgePlan.note}</div>
+            </div>
+            {ssiHedgePlan.legs.length > 0 && (
+              <div className="box" style={{ marginBottom: 12 }}>
+                <div className="kpi-label" style={{ marginBottom: 6 }}>
+                  Live SoDEX Short Hedge Basket ({ssiHedgePlan.matchedCount}/{ssiHedgePlan.totalConstituents} Constituents Matched)
+                </div>
+                {ssiHedgePlan.legs.map((leg) => (
+                  <div key={leg.sodexSymbol} className="kv mono">
+                    <span>
+                      SHORT <strong>{leg.sodexSymbol}</strong> ({leg.weightPct.toFixed(1)}%)
+                    </span>
+                    <span>
+                      ${Math.round(leg.notionalUsd).toLocaleString()} ·{" "}
+                      <span style={{ color: leg.fundingAprPct >= 0 ? "#6ee7b7" : "#fca5a5" }}>
+                        {leg.fundingAprPct >= 0 ? "+" : ""}{leg.fundingAprPct.toFixed(1)}% APR
+                      </span>
+                    </span>
+                  </div>
+                ))}
+                <div className="actions" style={{ marginTop: 10, marginBottom: 0 }}>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => {
+                      const topLeg = ssiHedgePlan.legs[0];
+                      setSelectedSymbol(topLeg.sodexSymbol);
+                      setSide("SELL");
+                      setNotionalUsd(String(Math.round(topLeg.notionalUsd)));
+                      setConfirmedTicket(null);
+                      setTab("execution");
+                    }}
+                  >
+                    Stage Top Hedge Leg ({ssiHedgePlan.legs[0].sodexSymbol}) in Risk Composer →
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="card-head" style={{ marginTop: 12 }}>
+              <h2 className="card-title">SoSoValue Hot News & SoDEX Tokenized Equities</h2>
               <span className="tag cyan">/news/hot + SoDEX Spot</span>
             </div>
             <div className="box">

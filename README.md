@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](./LICENSE)
 
-**One-Person On-Chain Finance Business Desk — powered by SoSoValue OpenAPI v1 & Live SoDEX Mainnet/Testnet Orderbook.**
+**One-Person On-Chain Finance Business Desk — unifying all three SoSoValue pillars: SoSoValue OpenAPI v1, Live Base Mainnet SSI Protocol (`MAG7.ssi`/`DEFI.ssi`/`MEME.ssi`/`USSI`), and Live SoDEX Mainnet/Testnet L2 Orderbooks.**
 
 > Built for **Build Your One-Person On-Chain Finance Business with SoSoValue (Wave 3)** on AKINDO · Licensed under **MIT**.
 
@@ -36,8 +36,9 @@ npm run dev      # http://localhost:5173
 ```
 
 ## Wave 3 Changelog
-- Built complete SoSoValue OpenAPI v1 + live SoDEX Mainnet/Testnet REST v1 integration (`src/api/sosovalueClient.ts`, `src/api/sodexClient.ts`).
-- Added zero-dependency institutional **SVG Visualizations** (`src/components/Charts.tsx`): Live Cumulative **L2 Orderbook Depth Curve** (with Bid/Ask USD totals, imbalance %, and simulated VWAP fill overlay), interactive **Cross-Asset Basis vs Funding APR Matrix** (Crypto vs Tokenized Equity RWA click-to-inspect), and **US Spot BTC ETF Daily Net Flow Bar Chart**.
+- Built complete **3-pillar SoSoValue ecosystem integration**: **SoSoValue OpenAPI v1** (`src/api/sosovalueClient.ts`), **Live Base Mainnet SSI Protocol** keyless RPC + Base DEX telemetry (`src/api/ssiOnchainClient.ts` querying verified Base ERC-20 `totalSupply()` + live Uniswap liquidity/USD prices for `MAG7.ssi`, `DEFI.ssi`, `USSI`, `MEME.ssi`), and **Live SoDEX Mainnet/Testnet REST v1** (`src/api/sodexClient.ts`).
+- Added interactive **SSI × SoDEX Cross-Venue Delta-Neutral Hedge Builder** (`buildSsiHedgePlan`): pairs Base SSI Protocol holdings against matched live SoDEX constituent perp shorts, computes weighted funding carry APR net of the `0.45%` SSI fee, and stages the top leg directly into Tab 2's L2 Risk Guardrail Composer.
+- Added zero-dependency institutional **SVG Visualizations** (`src/components/Charts.tsx`): Live Cumulative **L2 Orderbook Depth Curve** (with Bid/Ask USD totals, imbalance %, and simulated VWAP fill overlay), interactive **Cross-Asset Basis vs Funding APR Matrix** (Crypto vs Tokenized Equity RWA click-to-inspect), **Base Mainnet SSI Protocol On-Chain TVL Bar Chart**, and **US Spot BTC ETF Daily Net Flow Bar Chart**.
 - Added interactive **One-Person Desk Unit Economics Simulator** (`computeSoloBusinessModel` — newsletter MRR, SoDEX builder rebate, Pro webhook seats, and SoSoValue OpenAPI 100k free-tier utilization & net margin).
 - Added deterministic opportunity scoring, live L2 VWAP slippage simulator, 4-rule pre-trade risk guardrail engine, and 1-click `.md`, XSS-escaped `.html`, schema-versioned **Pro Signal Webhook JSON** (`crosstape.signal.v1`), and formula-safe **RFC-4180 CSV Signal Feed** exports.
-- Added standalone **7-Slide Interactive Pitch Deck** ([deck.html](https://z121245017-ai.github.io/crosstape-desk/deck.html)), expanded quantitative, depth-profile & monetization suite to **20/20 passing Vitest tests**, and verified with Headless Chrome (`1440×900`, zero console errors, responsive layout) + HD demo walkthrough.
+- Added standalone **7-Slide Interactive Pitch Deck** ([deck.html](https://z121245017-ai.github.io/crosstape-desk/deck.html)), expanded quantitative, on-chain SSI hedge, depth-profile & monetization suite to **26/26 passing Vitest tests**, and verified with Headless Chrome (`1440×900` & `820×900`, zero console errors, responsive layout) + HD demo walkthrough.

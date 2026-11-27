@@ -180,23 +180,22 @@
     <!-- Slide 3 -->
     <section class="slide">
       <div>
-        <div class="eyebrow">02 · Ecosystem Integration Architecture</div>
-        <h2>Native Dual-Engine: SoSoValue OpenAPI v1 + Live SoDEX REST v1</h2>
-        <pre class="arch">┌─────────────────────────────────┐      ┌────────────────────────────────────────┐
-│   SoSoValue OpenAPI v1 Client   │      │    Live SoDEX Mainnet &amp; Testnet GW     │
-│  openapi.sosovalue.com/openapi  │      │   mainnet-gw.sodex.dev / testnet-gw    │
-│  • GET /etfs/summary-history    │      │   • 100+ Crypto + Tokenized US Equity  │
-│  • GET /indices (SSI Indices)   │      │   • Live L2 Bids/Asks + ValueChain L1  │
-│  • GET /news/hot (BYOK Header)  │      │   • CORS-enabled Zero-Backend Polling  │
-└───────────────┬─────────────────┘      └───────────────────┬────────────────────┘
-                └──────────────────────┬─────────────────────┘
-                                       ▼
-        ┌─────────────────────────────────────────────────────────────┐
-        │   CrossTape Deterministic Quant &amp; Risk Engine (TypeScript)  │
-        │  1. Basis &amp; Annualized Carry Scorer (0–100 OpportunityRank) │
-        │  2. Real L2 Orderbook VWAP Walker + 4-Rule Risk Gate        │
-        │  3. Regime Classifier → 1-Click MD / HTML Newsletter Engine │
-        └─────────────────────────────────────────────────────────────┘</pre>
+        <div class="eyebrow">02 · Full 3-Pillar Ecosystem Integration</div>
+        <h2>SoSoValue OpenAPI v1 + Live Base SSI Protocol + Live SoDEX REST v1</h2>
+        <pre class="arch">┌──────────────────────────────┐  ┌─────────────────────────────┐  ┌─────────────────────────────┐
+│  SoSoValue OpenAPI v1 (BYOK) │  │ Live Base SSI Protocol RPC  │  │ Live SoDEX Mainnet/Testnet  │
+│  • /etfs/summary-history     │  │ • MAG7.ssi / DEFI.ssi /     │  │ • 100+ Crypto + RWA Perps   │
+│  • /indices &amp; /news/hot      │  │   MEME.ssi / USSI (Base)    │  │ • Live L2 Depth + Block #   │
+│  • Zero-setup fallback ready │  │ • Keyless totalSupply + DEX │  │ • Zero-Backend CORS Polling │
+└──────────────┬───────────────┘  └──────────────┬──────────────┘  └──────────────┬──────────────┘
+               └─────────────────────────────────┼────────────────────────────────┘
+                                                 ▼
+        ┌─────────────────────────────────────────────────────────────────────────┐
+        │   CrossTape Deterministic Quant, SSI Hedge &amp; Risk Engine (TypeScript)   │
+        │  1. Basis &amp; Annualized Carry Scorer (0–100) + SSI × SoDEX Hedge Builder │
+        │  2. Real L2 Orderbook VWAP Walker + 4-Rule Risk Gate + SVG Telemetry    │
+        │  3. 1-Click MD / HTML Brief + Pro Webhook JSON + RFC-4180 CSV Exports   │
+        └─────────────────────────────────────────────────────────────────────────┘</pre>
       </div>
       <div style="font-size:12px;color:var(--muted);">Slide 3 / 7 · Architecture</div>
     </section>
@@ -216,8 +215,8 @@
             <p>Fetches live L2 depth pinned to ValueChain L1 block height, overlays simulated VWAP directly on the cumulative depth curve, and enforces 4 hard pre-trade caps before staging EIP-712 JSON.</p>
           </div>
           <div class="card">
-            <h3>3. SoSoValue Macro Intelligence &amp; ETF Chart</h3>
-            <p>Typed <code>x-soso-api-key</code> BYOK connector with interactive US Spot BTC ETF net-flow bar chart, SSI indices, and hot catalysts.</p>
+            <h3>3. Live Base SSI Protocol + Hedge Builder</h3>
+            <p>Reads live Base Mainnet ERC-20 <code>totalSupply()</code> + DEX prices for <code>MAG7.ssi</code>/<code>DEFI.ssi</code>/<code>MEME.ssi</code>/<code>USSI</code> (zero API key), computes live SoDEX constituent short hedge carry APR, and pairs with BYOK ETF flows.</p>
           </div>
           <div class="card">
             <h3>4. Solo Business Publisher &amp; Monetized Feeds</h3>
@@ -265,10 +264,10 @@
         <h2>Production-Tested, Open Source (MIT), Zero Mock Smoke</h2>
         <div class="grid-2">
           <div class="card">
-            <h3>20 Deterministic Vitest Unit Tests + CI</h3>
+            <h3>26 Deterministic Vitest Unit Tests + CI</h3>
             <ul>
-              <li>Multi-level BUY/SELL L2 VWAP walking, cumulative depth curves &amp; imbalance</li>
-              <li>All 4 pre-trade guardrail rejections + illiquid depth block</li>
+              <li>Live Base RPC hex <code>totalSupply</code> parsing &amp; SSI × SoDEX delta-neutral hedge builder</li>
+              <li>Multi-level BUY/SELL L2 VWAP walking, cumulative depth curves &amp; all 4 risk gates</li>
               <li>Crypto &amp; RWA carry/basis scoring + 4 macro regimes</li>
               <li>Unit economics, XSS-escaped HTML, Webhook JSON &amp; formula-safe CSV</li>
             </ul>
