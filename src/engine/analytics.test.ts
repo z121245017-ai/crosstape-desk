@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildDeskBriefing,
   buildHtmlNewsletter,
+  buildOpportunitiesCsv,
+  buildOrderbookDepthProfile,
+  buildWebhookPayload,
   computeSoloBusinessModel,
   scoreOpportunities,
   simulateOrderExecution,
@@ -281,5 +284,125 @@ describe("CrossTape Desk Quant, Guardrail & Business Engine", () => {
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
     expect(html).toContain("306,055,011");
+  });
+
+  it("builds monotonic cumulative L2 orderbook depth profile and exact imbalance ratio", () => {
+    const profile = buildOrderbookDepthProfile(SAMPLE_BOOK);
+    expect(profile.bids).toHaveLength(2);
+    expect(profile.asks).toHaveLength(3);
+    expect(profile.bids[1].cumulativeUsd).toBeGreaterThan(profile.bids[0].cumulativeUsd);
+    expect(profile.asks[2].cumulativeUsd).toBeGreaterThan(profile.asks[1].cumulativeUsd);
+    expect(profile.midPrice).toBeCloseTo(60725, 2);
+    // Bids = 60720*1 + 60700*2 = 182,120; Asks = 60730*0.5 + 60760*1.5 + 61200*3 = 305,105 -> ask-heavy (<0)
+    expect(profile.totalBidUsd).toBeCloseTo(182_120, 1);
+    expect(profile.totalAskUsd).toBeCloseTo(305_105, 1);
+    expect(profile.imbalancePct).toBeLessThan(0);
+    expect(profile.imbalancePct).toBeGreaterThan(-100);
+  });
+
+  it("returns zero-safe depth profile when orderbook is null or empty", () => {
+    const nullProfile = buildOrderbookDepthProfile(null);
+    expect(nullProfile.midPrice).toBe(0);
+    expect(nullProfile.imbalancePct).toBe(0);
+    expect(nullProfile.bids).toHaveLength(0);
+
+    const emptyProfile = buildOrderbookDepthProfile({ ...SAMPLE_BOOK, bids: [], asks: [] });
+    expect(emptyProfile.maxCumulativeUsd).toBe(0);
+    expect(emptyProfile.totalBidUsd).toBe(0);
+  });
+
+  it("generates schema-versioned Pro Signal Webhook JSON payload capped at top 5 signals", () => {
+    const manyPerps = Array.from({ length: 8 }, (_, idx) => ({
+      ...SAMPLE_PERPS[0],
+      symbol: `ASSET${idx}-USD`,
+      fundingRate: 0.0001 * (idx + 1),
+    }));
+    const scored = scoreOpportunities(manyPerps);
+    const brief = buildDeskBriefing(
+      { ...DEMO_BASELINE_BUNDLE, fetchedAt: "2026-11-27T02:00:00Z" },
+      scored,
+      "mainnet",
+      306088000
+    );
+    const biz = computeSoloBusinessModel({
+      paidSubscribers: 120,
+      subscriptionPriceUsd: 49,
+      referredTraders: 35,
+      avgTraderMonthlyVolumeUsd: 250_000,
+      builderRebateBps: 3,
+      proApiSeats: 15,
+      proApiPriceUsd: 149,
+      dailyBriefsPublished: 2,
+    });
+    const payload = buildWebhookPayload(brief, scored, SAMPLE_BOOK, biz, "mainnet", "2026-11-27T02:00:00Z");
+    expect(payload.schema).toBe("crosstape.signal.v1");
+    expect(payload.venue.network).toBe("MAINNET");
+    expect(payload.venue.valueChainBlockHeight).toBe(306020330);
+    expect(payload.topSignals).toHaveLength(5);
+    expect(payload.topSignals[0].rank).toBe(1);
+    expect(payload.selectedBookDepth?.symbol).toBe("BTC-USD");
+    expect(payload.deskUnitEconomics.projectedMrrUsd).toBe(10740);
+  });
+
+  it("handles null orderbook safely when generating Pro Webhook JSON payload", () => {
+    const scored = scoreOpportunities(SAMPLE_PERPS);
+    const brief = buildDeskBriefing(
+      { ...DEMO_BASELINE_BUNDLE, fetchedAt: "2026-11-27T02:00:00Z" },
+      scored,
+      "testnet",
+      0
+    );
+    const biz = computeSoloBusinessModel({
+      paidSubscribers: 10,
+      subscriptionPriceUsd: 49,
+      referredTraders: 0,
+      avgTraderMonthlyVolumeUsd: 0,
+      builderRebateBps: 0,
+      proApiSeats: 1,
+      proApiPriceUsd: 149,
+      dailyBriefsPublished: 1,
+    });
+    const payload = buildWebhookPayload(brief, scored, null, biz, "testnet", "2026-11-27T02:00:00Z");
+    expect(payload.selectedBookDepth).toBeNull();
+    expect(payload.venue.valueChainBlockHeight).toBe(0);
+    expect(payload.topSignals).toHaveLength(2);
+  });
+
+  it("exports RFC-4180 CSV signal feed and neutralizes spreadsheet formula prefixes", () => {
+    const scored = scoreOpportunities(SAMPLE_PERPS);
+    const hostile = [
+      {
+        ...scored[0],
+        rationale: '=HYPERLINK("http://evil.test","click"), fast "arb"',
+      },
+    ];
+    const csv = buildOpportunitiesCsv(hostile);
+    const lines = csv.split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toBe(
+      "symbol,assetClass,action,opportunityScore,markPrice,indexPrice,basisBps,fundingAprPct,spreadBps,openInterestUsd,rationale"
+    );
+    expect(lines[1]).toContain("\"'=HYPERLINK(\"\"http://evil.test\"\",\"\"click\"\"), fast \"\"arb\"\"\"");
+  });
+
+  it("computes positive bid-heavy imbalance when bid liquidity exceeds ask liquidity", () => {
+    const bidHeavy: SoDexOrderbook = {
+      ...SAMPLE_BOOK,
+      bids: [{ price: 100, size: 1000 }],
+      asks: [{ price: 101, size: 100 }],
+    };
+    const profile = buildOrderbookDepthProfile(bidHeavy);
+    expect(profile.imbalancePct).toBeGreaterThan(80);
+  });
+
+  it("respects maxLevels truncation when profiling deep orderbooks", () => {
+    const deep: SoDexOrderbook = {
+      ...SAMPLE_BOOK,
+      bids: Array.from({ length: 20 }, (_, i) => ({ price: 100 - i * 0.1, size: 1 })),
+      asks: Array.from({ length: 20 }, (_, i) => ({ price: 101 + i * 0.1, size: 1 })),
+    };
+    const profile = buildOrderbookDepthProfile(deep, 5);
+    expect(profile.bids).toHaveLength(5);
+    expect(profile.asks).toHaveLength(5);
   });
 });

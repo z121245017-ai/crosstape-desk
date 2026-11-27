@@ -37,6 +37,7 @@ npm run dev      # http://localhost:5173
 
 ## Wave 3 Changelog
 - Built complete SoSoValue OpenAPI v1 + live SoDEX Mainnet/Testnet REST v1 integration (`src/api/sosovalueClient.ts`, `src/api/sodexClient.ts`).
+- Added zero-dependency institutional **SVG Visualizations** (`src/components/Charts.tsx`): Live Cumulative **L2 Orderbook Depth Curve** (with Bid/Ask USD totals, imbalance %, and simulated VWAP fill overlay), interactive **Cross-Asset Basis vs Funding APR Matrix** (Crypto vs Tokenized Equity RWA click-to-inspect), and **US Spot BTC ETF Daily Net Flow Bar Chart**.
 - Added interactive **One-Person Desk Unit Economics Simulator** (`computeSoloBusinessModel` — newsletter MRR, SoDEX builder rebate, Pro webhook seats, and SoSoValue OpenAPI 100k free-tier utilization & net margin).
-- Added deterministic opportunity scoring, live L2 VWAP slippage simulator, 4-rule pre-trade risk guardrail engine, and 1-click `.md` / XSS-escaped HTML subscriber newsletter downloads.
-- Added standalone **7-Slide Interactive Pitch Deck** ([deck.html](https://z121245017-ai.github.io/crosstape-desk/deck.html)), expanded quantitative & guardrail suite to **13/13 passing Vitest tests**, and verified with Headless Chrome (`1440×900`, zero console errors) + HD demo walkthrough.
+- Added deterministic opportunity scoring, live L2 VWAP slippage simulator, 4-rule pre-trade risk guardrail engine, and 1-click `.md`, XSS-escaped `.html`, schema-versioned **Pro Signal Webhook JSON** (`crosstape.signal.v1`), and formula-safe **RFC-4180 CSV Signal Feed** exports.
+- Added standalone **7-Slide Interactive Pitch Deck** ([deck.html](https://z121245017-ai.github.io/crosstape-desk/deck.html)), expanded quantitative, depth-profile & monetization suite to **20/20 passing Vitest tests**, and verified with Headless Chrome (`1440×900`, zero console errors, responsive layout) + HD demo walkthrough.

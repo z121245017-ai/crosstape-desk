@@ -352,3 +352,207 @@ ${newsLines}
     markdownNewsletter,
   };
 }
+
+export type OrderbookDepthPoint = {
+  price: number;
+  levelUsd: number;
+  cumulativeUsd: number;
+};
+
+export type OrderbookDepthProfile = {
+  midPrice: number;
+  bids: OrderbookDepthPoint[];
+  asks: OrderbookDepthPoint[];
+  totalBidUsd: number;
+  totalAskUsd: number;
+  maxCumulativeUsd: number;
+  imbalancePct: number; // -100 (ask-heavy) to +100 (bid-heavy)
+};
+
+export function buildOrderbookDepthProfile(
+  orderbook: SoDexOrderbook | null,
+  maxLevels = 12
+): OrderbookDepthProfile {
+  if (!orderbook || (orderbook.bids.length === 0 && orderbook.asks.length === 0)) {
+    return {
+      midPrice: 0,
+      bids: [],
+      asks: [],
+      totalBidUsd: 0,
+      totalAskUsd: 0,
+      maxCumulativeUsd: 0,
+      imbalancePct: 0,
+    };
+  }
+
+  const sortedBids = [...orderbook.bids]
+    .filter((b) => b.price > 0 && b.size > 0)
+    .sort((a, b) => b.price - a.price)
+    .slice(0, maxLevels);
+  const sortedAsks = [...orderbook.asks]
+    .filter((a) => a.price > 0 && a.size > 0)
+    .sort((a, b) => a.price - b.price)
+    .slice(0, maxLevels);
+
+  let bidCum = 0;
+  const bids: OrderbookDepthPoint[] = sortedBids.map((lv) => {
+    const levelUsd = lv.price * lv.size;
+    bidCum += levelUsd;
+    return { price: lv.price, levelUsd, cumulativeUsd: bidCum };
+  });
+
+  let askCum = 0;
+  const asks: OrderbookDepthPoint[] = sortedAsks.map((lv) => {
+    const levelUsd = lv.price * lv.size;
+    askCum += levelUsd;
+    return { price: lv.price, levelUsd, cumulativeUsd: askCum };
+  });
+
+  const bestBid = sortedBids[0]?.price ?? 0;
+  const bestAsk = sortedAsks[0]?.price ?? 0;
+  const midPrice = bestBid > 0 && bestAsk > 0 ? (bestBid + bestAsk) / 2 : bestAsk || bestBid;
+  const denom = bidCum + askCum;
+  const imbalancePct = denom > 0 ? ((bidCum - askCum) / denom) * 100 : 0;
+
+  return {
+    midPrice,
+    bids,
+    asks,
+    totalBidUsd: bidCum,
+    totalAskUsd: askCum,
+    maxCumulativeUsd: Math.max(bidCum, askCum),
+    imbalancePct,
+  };
+}
+
+export type ProWebhookPayload = {
+  schema: "crosstape.signal.v1";
+  generatedAt: string;
+  monetizationTier: "PRO_SIGNAL_WEBHOOK_149_MO";
+  venue: {
+    exchange: "SoDEX";
+    network: string;
+    valueChainBlockHeight: number;
+  };
+  macro: {
+    regime: DeskBriefing["regime"];
+    headline: string;
+    etf3dNetFlowUsd: number;
+  };
+  selectedBookDepth: {
+    symbol: string;
+    midPrice: number;
+    totalBidUsd: number;
+    totalAskUsd: number;
+    imbalancePct: number;
+  } | null;
+  topSignals: Array<{
+    rank: number;
+    symbol: string;
+    assetClass: "CRYPTO" | "EQUITY_RWA";
+    action: ScoredOpportunity["action"];
+    score: number;
+    markPrice: number;
+    basisBps: number;
+    fundingAprPct: number;
+    spreadBps: number;
+    openInterestUsd: number;
+  }>;
+  deskUnitEconomics: {
+    projectedMrrUsd: number;
+    netMarginPct: number;
+  };
+};
+
+export function buildWebhookPayload(
+  briefing: DeskBriefing,
+  opportunities: ScoredOpportunity[],
+  orderbook: SoDexOrderbook | null,
+  biz: SoloBusinessModel,
+  network: string,
+  generatedAt: string
+): ProWebhookPayload {
+  const depth = buildOrderbookDepthProfile(orderbook);
+  return {
+    schema: "crosstape.signal.v1",
+    generatedAt,
+    monetizationTier: "PRO_SIGNAL_WEBHOOK_149_MO",
+    venue: {
+      exchange: "SoDEX",
+      network: network.toUpperCase(),
+      valueChainBlockHeight: orderbook?.blockHeight ?? 0,
+    },
+    macro: {
+      regime: briefing.regime,
+      headline: briefing.headline,
+      etf3dNetFlowUsd: Math.round(briefing.etf3dNetFlowUsd),
+    },
+    selectedBookDepth: orderbook
+      ? {
+          symbol: orderbook.symbol,
+          midPrice: Number(depth.midPrice.toFixed(4)),
+          totalBidUsd: Math.round(depth.totalBidUsd),
+          totalAskUsd: Math.round(depth.totalAskUsd),
+          imbalancePct: Number(depth.imbalancePct.toFixed(2)),
+        }
+      : null,
+    topSignals: opportunities.slice(0, 5).map((o, i) => ({
+      rank: i + 1,
+      symbol: o.symbol,
+      assetClass: o.assetClass,
+      action: o.action,
+      score: o.opportunityScore,
+      markPrice: Number(o.markPrice.toFixed(4)),
+      basisBps: Number(o.basisBps.toFixed(2)),
+      fundingAprPct: Number(o.fundingAprPct.toFixed(2)),
+      spreadBps: Number(o.spreadBps.toFixed(2)),
+      openInterestUsd: Math.round(o.openInterestUsd),
+    })),
+    deskUnitEconomics: {
+      projectedMrrUsd: Math.round(biz.totalMrrUsd),
+      netMarginPct: Number(biz.netMarginPct.toFixed(1)),
+    },
+  };
+}
+
+function escapeCsvCell(raw: string): string {
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (/[",\n\r]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+export function buildOpportunitiesCsv(opportunities: ScoredOpportunity[]): string {
+  const header = [
+    "symbol",
+    "assetClass",
+    "action",
+    "opportunityScore",
+    "markPrice",
+    "indexPrice",
+    "basisBps",
+    "fundingAprPct",
+    "spreadBps",
+    "openInterestUsd",
+    "rationale",
+  ].join(",");
+
+  const rows = opportunities.map((o) =>
+    [
+      escapeCsvCell(o.symbol),
+      escapeCsvCell(o.assetClass),
+      escapeCsvCell(o.action),
+      String(o.opportunityScore),
+      o.markPrice.toFixed(4),
+      o.indexPrice.toFixed(4),
+      o.basisBps.toFixed(2),
+      o.fundingAprPct.toFixed(2),
+      o.spreadBps.toFixed(2),
+      Math.round(o.openInterestUsd).toString(),
+      escapeCsvCell(o.rationale),
+    ].join(",")
+  );
+
+  return [header, ...rows].join("\n");
+}

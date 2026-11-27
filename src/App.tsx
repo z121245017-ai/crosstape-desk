@@ -16,12 +16,16 @@ import {
 import {
   buildDeskBriefing,
   buildHtmlNewsletter,
+  buildOpportunitiesCsv,
+  buildOrderbookDepthProfile,
+  buildWebhookPayload,
   computeSoloBusinessModel,
   scoreOpportunities,
   simulateOrderExecution,
   type RiskGuardrails,
   type SoloBusinessInputs,
 } from "./engine/analytics";
+import { EtfFlowChart, L2DepthChart, OpportunityMatrixChart } from "./components/Charts";
 
 type TabKey = "radar" | "execution" | "macro" | "publisher";
 
@@ -53,6 +57,8 @@ export function App() {
   });
   const [confirmedTicket, setConfirmedTicket] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
+  const [exportTab, setExportTab] = useState<"markdown" | "webhook" | "csv">("markdown");
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const [bizInputs, setBizInputs] = useState<SoloBusinessInputs>({
     paidSubscribers: 120,
     subscriptionPriceUsd: 49,
@@ -84,7 +90,7 @@ export function App() {
     return () => {
       alive = false;
     };
-  }, [network]);
+  }, [network, refreshNonce]);
 
   useEffect(() => {
     let alive = true;
@@ -99,7 +105,7 @@ export function App() {
     return () => {
       alive = false;
     };
-  }, [selectedSymbol, network]);
+  }, [selectedSymbol, network, refreshNonce]);
 
   const opportunities = useMemo(() => scoreOpportunities(perps), [perps]);
   const filteredOpps = useMemo(
@@ -132,6 +138,17 @@ export function App() {
   );
 
   const bizModel = useMemo(() => computeSoloBusinessModel(bizInputs), [bizInputs]);
+  const depthProfile = useMemo(() => buildOrderbookDepthProfile(orderbook), [orderbook]);
+  const webhookJson = useMemo(
+    () =>
+      JSON.stringify(
+        buildWebhookPayload(briefing, opportunities, orderbook, bizModel, network, macro.fetchedAt),
+        null,
+        2
+      ),
+    [briefing, opportunities, orderbook, bizModel, network, macro.fetchedAt]
+  );
+  const signalsCsv = useMemo(() => buildOpportunitiesCsv(opportunities), [opportunities]);
 
   function handleDownloadFile(filename: string, content: string, mime: string) {
     const blob = new Blob([content], { type: mime });
@@ -182,6 +199,13 @@ export function App() {
             <span className="dot" />
             {sodexStatus}
           </span>
+          <button
+            className="pill"
+            onClick={() => setRefreshNonce((n) => n + 1)}
+            title="Poll fresh SoDEX tickers and ValueChain L1 orderbook block"
+          >
+            ↻ Refresh Tape
+          </button>
           <button
             className={`pill ${network === "mainnet" ? "amber" : ""}`}
             onClick={() => setNetwork(network === "mainnet" ? "testnet" : "mainnet")}
@@ -329,6 +353,12 @@ export function App() {
                 <div className="kv"><span>Open Interest</span><code className="mono">${Math.round(activeOpp.openInterestUsd).toLocaleString()}</code></div>
               </div>
             )}
+            <L2DepthChart profile={depthProfile} symbol={selectedSymbol} />
+            <OpportunityMatrixChart
+              opportunities={opportunities}
+              selectedSymbol={selectedSymbol}
+              onSelect={(sym) => setSelectedSymbol(sym)}
+            />
             <div className="box">
               <div className="card-head" style={{ marginBottom: 6 }}>
                 <strong style={{ fontSize: 12 }}>Top 4 Live SoDEX Orderbook Levels</strong>
@@ -445,6 +475,12 @@ export function App() {
             </div>
             {executionSim && (
               <>
+                <L2DepthChart
+                  profile={depthProfile}
+                  vwapPrice={executionSim.vwapPrice}
+                  side={executionSim.side}
+                  symbol={executionSim.symbol}
+                />
                 <div className="box">
                   <div className="kv"><span>Simulated VWAP</span><code className="mono">${executionSim.vwapPrice.toFixed(3)}</code></div>
                   <div className="kv"><span>L2 Market Impact (Slippage)</span><code className="mono">{executionSim.slippageBps.toFixed(2)} bps</code></div>
@@ -481,6 +517,7 @@ export function App() {
               </div>
             </div>
             {macro.warning && <div className="banner err" style={{ marginBottom: 10 }}>{macro.warning}</div>}
+            <EtfFlowChart flows={macro.etfFlows} />
             <div className="box">
               <div className="kpi-label" style={{ marginBottom: 6 }}>US Spot ETF Net Inflow History (`/etfs/summary-history`)</div>
               {macro.etfFlows.map((f, i) => (
@@ -541,6 +578,26 @@ export function App() {
               <h2 className="card-title">Automated Subscriber Brief Publisher</h2>
               <span className="tag ok">READY TO MONETIZE</span>
             </div>
+            <div className="subtabs">
+              <button
+                className={`subtab ${exportTab === "markdown" ? "active" : ""}`}
+                onClick={() => setExportTab("markdown")}
+              >
+                Newsletter Brief (.md / .html)
+              </button>
+              <button
+                className={`subtab ${exportTab === "webhook" ? "active" : ""}`}
+                onClick={() => setExportTab("webhook")}
+              >
+                Pro Signal Webhook (.json)
+              </button>
+              <button
+                className={`subtab ${exportTab === "csv" ? "active" : ""}`}
+                onClick={() => setExportTab("csv")}
+              >
+                Quant Signal Feed (.csv)
+              </button>
+            </div>
             <div className="actions" style={{ marginTop: 0, marginBottom: 10 }}>
               <button className="btn btn-primary" onClick={handleCopyNewsletter}>
                 Copy Markdown
@@ -567,11 +624,41 @@ export function App() {
                   )
                 }
               >
-                Export HTML Edition
+                Export HTML
+              </button>
+              <button
+                className="btn btn-secondary"
+                onClick={() =>
+                  handleDownloadFile(
+                    `crosstape-webhook-${macro.fetchedAt.slice(0, 10)}.json`,
+                    webhookJson,
+                    "application/json;charset=utf-8"
+                  )
+                }
+              >
+                Export Webhook JSON
+              </button>
+              <button
+                className="btn btn-secondary"
+                onClick={() =>
+                  handleDownloadFile(
+                    `crosstape-signals-${macro.fetchedAt.slice(0, 10)}.csv`,
+                    signalsCsv,
+                    "text/csv;charset=utf-8"
+                  )
+                }
+              >
+                Export CSV Feed
               </button>
             </div>
             {copyStatus && <div className="banner ok" style={{ marginTop: 0, marginBottom: 10 }}>{copyStatus}</div>}
-            <pre className="codebox">{briefing.markdownNewsletter}</pre>
+            <pre className="codebox">
+              {exportTab === "markdown"
+                ? briefing.markdownNewsletter
+                : exportTab === "webhook"
+                  ? webhookJson
+                  : signalsCsv}
+            </pre>
           </div>
 
           <div className="card">
